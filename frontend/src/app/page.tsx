@@ -80,8 +80,11 @@ type MainTab =
   | 'admin'
   | 'whatsapp';
 
+const FlowBuilderComponent = FlowBuilder as React.ComponentType<any>;
+const QuestionsManagerComponent = QuestionsManager as React.ComponentType<any>;
+const MetricsPanelComponent = MetricsPanel as React.ComponentType<any>;
+
 export default function ZapFlowApp() {
-  // Autenticação & Sessão
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -92,14 +95,12 @@ export default function ZapFlowApp() {
   const [authError, setAuthError] = useState('');
   const [authSuccess, setAuthSuccess] = useState('');
 
-  // Contexto da Empresa e Cargo
   const [profile, setProfile] = useState<any>(null);
   const [company, setCompany] = useState<any>(null);
   const [role, setRole] = useState<any>(null);
   const [isOwner, setIsOwner] = useState<boolean>(false);
   const [permissions, setPermissions] = useState<RolePermissions>(DEFAULT_PERMISSIONS);
 
-  // Onboarding (Primeiro Login sem empresa)
   const [onboardingTab, setOnboardingTab] = useState<'choose' | 'create' | 'join'>('choose');
   const [newCompanyName, setNewCompanyName] = useState('');
   const [inviteCodeInput, setInviteCodeInput] = useState('');
@@ -107,7 +108,6 @@ export default function ZapFlowApp() {
   const [onboardingError, setOnboardingError] = useState('');
   const [copiedInvite, setCopiedInvite] = useState(false);
 
-  // Navegação e Dados Operacionais da Empresa
   const [activeTab, setActiveTab] = useState<MainTab>('chat');
   const [whatsappConnected, setWhatsappConnected] = useState<boolean>(false);
   const [leads, setLeads] = useState<any[]>([]);
@@ -139,7 +139,6 @@ export default function ZapFlowApp() {
     setTimeout(() => setCopiedInvite(false), 2500);
   };
 
-  // Carregar dados do usuário, empresa e cargo
   const loadAuthContext = useCallback(async (currentSession: Session | null) => {
     if (!currentSession?.access_token) {
       setProfile(null);
@@ -201,7 +200,6 @@ export default function ZapFlowApp() {
     };
   }, [loadAuthContext]);
 
-  // Login com E-mail e Senha
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
@@ -231,7 +229,6 @@ export default function ZapFlowApp() {
     }
   };
 
-  // Criar Conta com E-mail e Senha
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
@@ -274,7 +271,6 @@ export default function ZapFlowApp() {
     }
   };
 
-  // Criar Nova Empresa e entrar direto na tela do Chatbot como Sócio
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCompanyName.trim() || !accessToken) return;
@@ -309,7 +305,6 @@ export default function ZapFlowApp() {
     }
   };
 
-  // Entrar em Empresa Existente via Código de Convite e abrir direto o Chatbot
   const handleJoinCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteCodeInput.trim() || !accessToken) return;
@@ -356,7 +351,6 @@ export default function ZapFlowApp() {
     setOnboardingTab('choose');
   };
 
-  // Carregar dados operacionais da empresa logada
   const loadCoreData = useCallback(async () => {
     if (!company?.id) return;
 
@@ -419,7 +413,6 @@ export default function ZapFlowApp() {
     [company?.id]
   );
 
-  // Verificar status do WhatsApp da empresa
   const checkWhatsappStatus = useCallback(async () => {
     if (!company?.id || !accessToken) return;
     try {
@@ -458,7 +451,6 @@ export default function ZapFlowApp() {
     }
   }, [selectedLeadId, company?.id, loadMessagesForLead]);
 
-  // Filtrar leads visíveis conforme permissão do cargo e filtro de hierarquia
   const canViewAllChats = isOwner || permissions.view_all_chats;
   const visibleLeads = leads.filter((lead) => {
     if (!canViewAllChats) {
@@ -470,7 +462,6 @@ export default function ZapFlowApp() {
     return true;
   });
 
-  // ================= TELA DE CARREGAMENTO =================
   if (authLoading) {
     return (
       <div className="min-h-screen bg-[#0B1120] flex flex-col items-center justify-center text-white gap-3">
@@ -482,7 +473,6 @@ export default function ZapFlowApp() {
     );
   }
 
-  // ================= TELA 1: LOGIN E CADASTRO (E-MAIL E SENHA) =================
   if (!session) {
     return (
       <div className="min-h-screen bg-[#0B1120] flex items-center justify-center p-4 relative overflow-hidden">
@@ -622,7 +612,6 @@ export default function ZapFlowApp() {
     );
   }
 
-  // ================= TELA 2: ONBOARDING (CRIAR EMPRESA OU USAR CÓDIGO) =================
   if (!company) {
     return (
       <div className="min-h-screen bg-[#0B1120] flex items-center justify-center p-4 relative overflow-hidden">
@@ -815,7 +804,6 @@ export default function ZapFlowApp() {
     );
   }
 
-  // ================= MENU LATERAL CONFORME PERMISSÕES DO CARGO =================
   const navItems: {
     id: MainTab;
     label: string;
@@ -874,13 +862,10 @@ export default function ZapFlowApp() {
     }
   ];
 
-  // ================= TELA 3: PAINEL PRINCIPAL DA EMPRESA =================
   return (
     <div className="min-h-screen bg-[#F1F5F9] flex text-slate-900">
-      {/* Sidebar Esquerda */}
       <aside className="w-64 bg-[#0B1120] text-slate-300 flex flex-col justify-between shrink-0 select-none">
         <div className="p-4 space-y-5">
-          {/* Logo + Nome da Empresa + Status WhatsApp */}
           <div className="flex items-center gap-3 px-1">
             <div className="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 font-black text-base flex items-center justify-center shrink-0">
               Z
@@ -902,7 +887,6 @@ export default function ZapFlowApp() {
             </div>
           </div>
 
-          {/* Card rápido do Código de Convite (visível para Sócio / Gestor) */}
           {(isOwner || permissions.manage_members) && company.invite_code && (
             <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -924,7 +908,6 @@ export default function ZapFlowApp() {
             </div>
           )}
 
-          {/* Navegação Principal */}
           <nav className="space-y-1">
             {navItems
               .filter((item) => item.visible)
@@ -962,7 +945,6 @@ export default function ZapFlowApp() {
           </nav>
         </div>
 
-        {/* Rodapé da Sidebar: Hierarquia / Usuário Logado / Sair */}
         <div className="p-4 border-t border-slate-800/80 space-y-3">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
@@ -1013,7 +995,6 @@ export default function ZapFlowApp() {
         </div>
       </aside>
 
-      {/* Área de Conteúdo Principal */}
       <main className="flex-1 p-6 min-w-0 overflow-y-auto">
         {activeTab === 'chat' && (
           <ChatPanel
@@ -1034,7 +1015,7 @@ export default function ZapFlowApp() {
         )}
 
         {activeTab === 'flows' && (
-          <FlowBuilder
+          <FlowBuilderComponent
             supabase={supabase}
             backendUrl={backendUrl}
             companyId={company.id}
@@ -1047,7 +1028,7 @@ export default function ZapFlowApp() {
         )}
 
         {activeTab === 'questions' && (
-          <QuestionsManager
+          <QuestionsManagerComponent
             supabase={supabase}
             companyId={company.id}
             leads={leads}
@@ -1056,7 +1037,7 @@ export default function ZapFlowApp() {
         )}
 
         {activeTab === 'metrics' && (
-          <MetricsPanel
+          <MetricsPanelComponent
             supabase={supabase}
             companyId={company.id}
             leads={leads}
