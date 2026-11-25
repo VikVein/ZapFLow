@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { createClient, Session } from '@supabase/supabase-js';
+import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
 import {
   MessageSquare,
   Workflow,
@@ -32,11 +32,15 @@ import QuestionsManager from '@/components/QuestionsManager';
 import MetricsPanel from '@/components/MetricsPanel';
 import AdminPanels from '@/components/AdminPanels';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+const supabaseAnonKey =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key';
+const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 
-const backendUrl = String(process.env.NEXT_PUBLIC_BACKEND_URL || 'http://127.0.0.1:4000')
+const backendUrl = String(
+  process.env.NEXT_PUBLIC_BACKEND_URL || 'http://127.0.0.1:4000'
+)
   .replace('://localhost', '://127.0.0.1')
   .replace(/\/$/, '');
 
@@ -80,9 +84,11 @@ type MainTab =
   | 'admin'
   | 'whatsapp';
 
+const ChatPanelComponent = ChatPanel as React.ComponentType<any>;
 const FlowBuilderComponent = FlowBuilder as React.ComponentType<any>;
 const QuestionsManagerComponent = QuestionsManager as React.ComponentType<any>;
 const MetricsPanelComponent = MetricsPanel as React.ComponentType<any>;
+const AdminPanelsComponent = AdminPanels as React.ComponentType<any>;
 
 export default function ZapFlowApp() {
   const [session, setSession] = useState<Session | null>(null);
@@ -485,7 +491,9 @@ export default function ZapFlowApp() {
             </div>
             <div>
               <h1 className="text-white font-bold text-xl tracking-tight">ZapFlow</h1>
-              <p className="text-xs text-slate-400">Plataforma Multiempresas de Atendimento & Automação</p>
+              <p className="text-xs text-slate-400">
+                Plataforma Multiempresas de Atendimento &amp; Automação
+              </p>
             </div>
           </div>
 
@@ -544,7 +552,10 @@ export default function ZapFlowApp() {
                   Seu Nome Completo
                 </label>
                 <div className="relative">
-                  <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                  <User
+                    size={15}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+                  />
                   <input
                     type="text"
                     required
@@ -562,7 +573,10 @@ export default function ZapFlowApp() {
                 E-mail
               </label>
               <div className="relative">
-                <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                <Mail
+                  size={15}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+                />
                 <input
                   type="email"
                   required
@@ -579,7 +593,10 @@ export default function ZapFlowApp() {
                 Senha
               </label>
               <div className="relative">
-                <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                <Lock
+                  size={15}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+                />
                 <input
                   type="password"
                   required
@@ -668,7 +685,9 @@ export default function ZapFlowApp() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                  Cadastre sua empresa agora, receba automaticamente o cargo de <strong>Sócio</strong> e gere um <strong>código de convite único</strong> para sua equipe.
+                  Cadastre sua empresa agora, receba automaticamente o cargo de{' '}
+                  <strong>Sócio</strong> e gere um <strong>código de convite único</strong> para
+                  sua equipe.
                 </p>
                 <div className="mt-4 text-xs font-bold text-emerald-400 flex items-center gap-1">
                   Criar minha empresa <ArrowRight size={14} />
@@ -693,7 +712,8 @@ export default function ZapFlowApp() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                  Insira o <strong>código de convite</strong> enviado pelo sócio da sua empresa para entrar na equipe como <strong>Vendedor</strong>.
+                  Insira o <strong>código de convite</strong> enviado pelo sócio da sua empresa para
+                  entrar na equipe como <strong>Vendedor</strong>.
                 </p>
                 <div className="mt-4 text-xs font-bold text-sky-400 flex items-center gap-1">
                   Inserir código de convite <ArrowRight size={14} />
@@ -707,7 +727,8 @@ export default function ZapFlowApp() {
               <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
                 <ShieldCheck size={20} className="text-emerald-400 shrink-0 mt-0.5" />
                 <div className="text-xs text-emerald-200 leading-relaxed">
-                  Ao criar a empresa, você entra direto no painel como <strong>Sócio</strong> e recebe um código exclusivo para convidar vendedores.
+                  Ao criar a empresa, você entra direto no painel como <strong>Sócio</strong> e
+                  recebe um código exclusivo para convidar vendedores.
                 </div>
               </div>
 
@@ -756,7 +777,9 @@ export default function ZapFlowApp() {
               <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-start gap-3">
                 <UserPlus size={20} className="text-sky-400 shrink-0 mt-0.5" />
                 <div className="text-xs text-sky-200 leading-relaxed">
-                  Digite o código de convite fornecido pelo sócio (ex: <strong>ZAP-9A4K2B</strong>). Você entrará inicialmente como <strong>Vendedor</strong>, e o sócio poderá ajustar seu cargo a qualquer momento.
+                  Digite o código de convite fornecido pelo sócio (ex: <strong>ZAP-9A4K2B</strong>).
+                  Você entrará inicialmente como <strong>Vendedor</strong>, e o sócio poderá
+                  ajustar seu cargo a qualquer momento.
                 </div>
               </div>
 
@@ -903,7 +926,11 @@ export default function ZapFlowApp() {
                 className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 shrink-0"
                 title="Copiar código de convite"
               >
-                {copiedInvite ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                {copiedInvite ? (
+                  <Check size={13} className="text-emerald-400" />
+                ) : (
+                  <Copy size={13} />
+                )}
               </button>
             </div>
           )}
@@ -977,7 +1004,9 @@ export default function ZapFlowApp() {
               </div>
               <span
                 className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-0.5 text-white"
-                style={{ backgroundColor: role?.color || (isOwner ? '#10b981' : '#0ea5e9') }}
+                style={{
+                  backgroundColor: role?.color || (isOwner ? '#10b981' : '#0ea5e9')
+                }}
               >
                 {role?.name || profile?.role_name || (isOwner ? 'Sócio' : 'Vendedor')}
               </span>
@@ -997,7 +1026,7 @@ export default function ZapFlowApp() {
 
       <main className="flex-1 p-6 min-w-0 overflow-y-auto">
         {activeTab === 'chat' && (
-          <ChatPanel
+          <ChatPanelComponent
             leads={visibleLeads}
             selectedLeadId={selectedLeadId}
             setSelectedLeadId={setSelectedLeadId}
@@ -1050,7 +1079,7 @@ export default function ZapFlowApp() {
           activeTab === 'tags' ||
           activeTab === 'admin' ||
           activeTab === 'whatsapp') && (
-          <AdminPanels
+          <AdminPanelsComponent
             activeTab={activeTab}
             supabase={supabase}
             backendUrl={backendUrl}
