@@ -1414,7 +1414,7 @@ async function ensureWebhook(instanceName) {
     await evoApi.post(`/webhook/set/${instanceName}`, {
       webhook: {
         enabled: true,
-        url: `http://host.docker.internal:4000/webhook/${encodeURIComponent(instanceName)}`,
+        url: `${(process.env.WEBHOOK_BASE_URL || 'http://host.docker.internal:4000').replace(/\/$/, '')}/webhook/${encodeURIComponent(instanceName)}`,
         webhookByEvents: false,
         webhookBase64: false,
         events: ['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'CHATS_UPSERT', 'CHATS_UPDATE']
