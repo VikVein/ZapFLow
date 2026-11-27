@@ -80,3 +80,274 @@ h1, h2, h3, h4, .font-display {
     transition-duration: 0.01ms !important;
   }
 }
+/* ================= MODO ESCURO COMPLETO ZAPFLOW ================= */
+html.dark,
+html.dark body {
+  background-color: #060b14 !important;
+  color: #e9edef !important;
+  color-scheme: dark;
+}
+
+/* 1. Moldura externa, fundos principais e superfícies claras */
+html.dark .bg-white,
+html.dark [class*=" bg-white/"],
+html.dark [class^="bg-white/"] {
+  background-color: #111b21 !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .bg-slate-200,
+html.dark .bg-gray-50,
+html.dark .bg-gray-100,
+html.dark .bg-gray-200,
+html.dark .bg-zinc-50,
+html.dark .bg-zinc-100,
+html.dark .bg-zinc-200,
+html.dark .bg-neutral-50,
+html.dark .bg-neutral-100,
+html.dark .bg-neutral-200,
+html.dark .bg-stone-50,
+html.dark .bg-stone-100,
+html.dark [class*=" bg-slate-50/"],
+html.dark [class*=" bg-slate-100/"],
+html.dark [class*=" bg-slate-200/"],
+html.dark [class*=" bg-gray-50/"],
+html.dark [class*=" bg-gray-100/"] {
+  background-color: #0b141a !important;
+}
+
+/* 2. Fundo da área de mensagens do chat (com pontilhado sutil escuro) */
+html.dark [style*="radial-gradient"] {
+  background-color: #0b141a !important;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px) !important;
+}
+
+/* 3. Conversa selecionada e destaques verdes/esmeralda claros */
+html.dark [class~="bg-emerald-50"],
+html.dark [class*=" bg-emerald-50/"],
+html.dark [class^="bg-emerald-50/"],
+html.dark [class~="bg-emerald-100"],
+html.dark [class~="bg-green-50"],
+html.dark [class*=" bg-green-50/"],
+html.dark [class~="bg-green-100"],
+html.dark [class~="bg-teal-50"],
+html.dark [class*=" bg-teal-50/"],
+html.dark [class~="bg-teal-100"] {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900,
+html.dark .text-green-700,
+html.dark .text-green-800,
+html.dark .text-teal-700 {
+  color: #34d399 !important;
+}
+
+/* 4. Selos e botões pastel (Grupo, Retomar Robô, Fluxos, Alertas) */
+html.dark [class~="bg-sky-50"],
+html.dark [class*=" bg-sky-50/"],
+html.dark [class~="bg-sky-100"],
+html.dark [class~="bg-blue-50"],
+html.dark [class*=" bg-blue-50/"],
+html.dark [class~="bg-blue-100"] {
+  background-color: rgba(14, 165, 233, 0.15) !important;
+}
+
+html.dark .text-sky-600,
+html.dark .text-sky-700,
+html.dark .text-blue-600,
+html.dark .text-blue-700 {
+  color: #38bdf8 !important;
+}
+
+html.dark [class~="bg-amber-50"],
+html.dark [class*=" bg-amber-50/"],
+html.dark [class~="bg-amber-100"],
+html.dark [class~="bg-yellow-50"],
+html.dark [class*=" bg-yellow-50/"],
+html.dark [class~="bg-yellow-100"] {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html.dark .text-amber-600,
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-yellow-700 {
+  color: #fbbf24 !important;
+}
+
+html.dark [class~="bg-indigo-50"],
+html.dark [class*=" bg-indigo-50/"],
+html.dark [class~="bg-indigo-100"],
+html.dark [class~="bg-purple-50"],
+html.dark [class*=" bg-purple-50/"],
+html.dark [class~="bg-purple-100"],
+html.dark [class~="bg-violet-50"],
+html.dark [class*=" bg-violet-50/"],
+html.dark [class~="bg-violet-100"] {
+  background-color: rgba(99, 102, 241, 0.18) !important;
+}
+
+html.dark .text-indigo-600,
+html.dark .text-indigo-700,
+html.dark .text-purple-600,
+html.dark .text-purple-700,
+html.dark .text-violet-600,
+html.dark .text-violet-700 {
+  color: #a5b4fc !important;
+}
+
+html.dark [class~="bg-rose-50"],
+html.dark [class*=" bg-rose-50/"],
+html.dark [class~="bg-rose-100"],
+html.dark [class~="bg-red-50"],
+html.dark [class*=" bg-red-50/"],
+html.dark [class~="bg-red-100"] {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+}
+
+html.dark .text-rose-600,
+html.dark .text-rose-700,
+html.dark .text-red-600,
+html.dark .text-red-700 {
+  color: #fb7185 !important;
+}
+
+/* 5. Hover em listas e botões */
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-gray-50:hover,
+html.dark .hover\:bg-gray-100:hover,
+html.dark .hover\:bg-zinc-100:hover {
+  background-color: #202c33 !important;
+}
+
+/* 6. Balões de mensagem estilo WhatsApp Dark */
+html.dark .bg-\[\#00a884\],
+html.dark .bg-emerald-500,
+html.dark .bg-emerald-600 {
+  background-color: #005c4b !important;
+  color: #e9edef !important;
+}
+
+/* 7. Textos e bordas */
+html.dark .text-slate-900,
+html.dark .text-gray-900,
+html.dark .text-zinc-900,
+html.dark .text-slate-800,
+html.dark .text-gray-800,
+html.dark .text-zinc-800 {
+  color: #e9edef !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-gray-700,
+html.dark .text-slate-600,
+html.dark .text-gray-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-gray-500,
+html.dark .text-slate-400 {
+  color: #8696a0 !important;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark .border-gray-100,
+html.dark .border-gray-200,
+html.dark .border-gray-300,
+html.dark .border-zinc-200,
+html.dark .border-emerald-100,
+html.dark .border-emerald-200,
+html.dark .border-sky-200,
+html.dark .border-amber-200,
+html.dark .border-indigo-200 {
+  border-color: #222e35 !important;
+}
+
+/* 8. Campos de digitação e selects */
+html.dark input:not([type='checkbox']):not([type='radio']):not([type='color']),
+html.dark select,
+html.dark textarea {
+  background-color: #202c33 !important;
+  color: #e9edef !important;
+  border-color: #2a3942 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8696a0 !important;
+}
+
+/* 9. Editor de Fluxos (React Flow) */
+html.dark .react-flow__background {
+  background-color: #0b141a !important;
+}
+
+html.dark .react-flow__controls button {
+  background-color: #111b21 !important;
+  border-color: #222e35 !important;
+  fill: #e9edef !important;
+}
+
+/* 10. Barras de rolagem escuras */
+html.dark ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #0b141a;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2a3942;
+  border-radius: 9999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3b4a54;
+}
+
+/* ================= CONTRASTE DE NOMES E PRÉVIAS (MODO ESCURO) ================= */
+html.dark .text-black,
+html.dark .text-slate-950,
+html.dark .text-gray-950,
+html.dark .text-zinc-950,
+html.dark .text-neutral-950,
+html.dark .text-stone-950,
+html.dark .text-slate-900,
+html.dark .text-gray-900,
+html.dark .text-zinc-900,
+html.dark .text-neutral-900,
+html.dark .text-stone-900,
+html.dark [class*="text-[#0"],
+html.dark [class*="text-[#1"] {
+  color: #f8fafc !important;
+}
+
+/* Prévia da mensagem em cinza claro suave para destacar o nome acima */
+html.dark .text-slate-700,
+html.dark .text-gray-700,
+html.dark .text-zinc-700 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-gray-600,
+html.dark .text-zinc-600 {
+  color: #aebac1 !important;
+}
+
+/* Fundo verde mais discreto nos cards com mensagens não lidas */
+html.dark [class~="bg-emerald-50"],
+html.dark [class*=" bg-emerald-50/"],
+html.dark [class^="bg-emerald-50/"] {
+  background-color: rgba(16, 185, 129, 0.08) !important;
+}

@@ -31,6 +31,7 @@ import FlowBuilder from '@/components/FlowBuilder';
 import QuestionsManager from '@/components/QuestionsManager';
 import MetricsPanel from '@/components/MetricsPanel';
 import AdminPanels from '@/components/AdminPanels';
+import ThemeToggle from '../components/ThemeToggle';
 
 const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
@@ -975,6 +976,9 @@ export default function ZapFlowApp() {
         <div className="p-4 border-t border-slate-800/80 space-y-3">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              <div className="px-3 pb-2">
+  <ThemeToggle />
+</div>
               Visão Atual (Hierarquia)
             </div>
             {canViewAllChats ? (
