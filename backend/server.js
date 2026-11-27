@@ -55,7 +55,7 @@ const DEFAULT_SELLER_PERMISSIONS = {
 
 function generateInviteCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = 'ZAP-';
+  let code = 'RLY-';
   for (let i = 0; i < 6; i++) {
     code += chars[crypto.randomInt(0, chars.length)];
   }
@@ -71,7 +71,7 @@ function generateInstanceName(companyName) {
       .replace(/[^a-z0-9]/g, '')
       .slice(0, 14) || 'empresa';
   const suffix = crypto.randomBytes(3).toString('hex');
-  return `zf_${slug}_${suffix}`;
+  return `rf_${slug}_${suffix}`;
 }
 
 function normalizeTargetKey(phone) {
@@ -112,6 +112,23 @@ function isBotEcho(instanceName, phone, text) {
 function formatQrBase64(raw) {
   if (!raw) return null;
   return raw.startsWith('data:image') ? raw : `data:image/png;base64,${raw}`;
+}
+
+async function syncMembershipRecord({ userId, companyId, roleId = null, roleName = null }) {
+  if (!userId || !companyId) return;
+  try {
+    await supabase.from('company_members').upsert(
+      {
+        user_id: userId,
+        company_id: companyId,
+        role_id: roleId,
+        role_name: roleName
+      },
+      { onConflict: 'user_id,company_id' }
+    );
+  } catch {
+    // ignora silenciosamente caso a tabela ainda esteja sendo provisionada
+  }
 }
 
 // Adapta o insert/update automaticamente às colunas existentes na tabela profiles
@@ -211,7 +228,28 @@ async function getAuthContext(req, { requireCompany = true } = {}) {
     });
   }
 
-  // Se o perfil ainda não tem company_id, verifica se já existe uma empresa criada por este usuário
+  // Se o perfil ainda não tem company_id ativo, busca vínculo em company_members ou empresa própria
+  if (!profile.company_id) {
+    const { data: memberLink } = await supabase
+      .from('company_members')
+      .select('company_id, role_id, role_name')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (memberLink?.company_id) {
+      profile = await upsertProfileSafe({
+        id: user.id,
+        full_name: profile.full_name || fallbackName,
+        email: user.email || profile.email || '',
+        company_id: memberLink.company_id,
+        role_id: memberLink.role_id || null,
+        role_name: memberLink.role_name || null
+      });
+    }
+  }
+
   if (!profile.company_id) {
     const { data: ownedCompany } = await supabase
       .from('companies')
@@ -316,6 +354,13 @@ async function getAuthContext(req, { requireCompany = true } = {}) {
     ? FULL_PERMISSIONS
     : { ...DEFAULT_SELLER_PERMISSIONS, ...(role?.permissions || {}) };
 
+  await syncMembershipRecord({
+    userId: user.id,
+    companyId: company.id,
+    roleId: role?.id || profile.role_id || null,
+    roleName: role?.name || profile.role_name || (isOwner ? 'Sócio' : 'Vendedor')
+  });
+
   return {
     user,
     profile,
@@ -408,6 +453,146 @@ app.get('/auth/me', async (req, res) => {
   }
 });
 
+app.get('/companies/my', async (req, res) => {
+  try {
+    const ctx = await getAuthContext(req, { requireCompany: false });
+
+    if (ctx.company?.id) {
+      await syncMembershipRecord({
+        userId: ctx.user.id,
+        companyId: ctx.company.id,
+        roleId: ctx.role?.id || ctx.profile?.role_id || null,
+        roleName: ctx.role?.name || ctx.profile?.role_name || (ctx.isOwner ? 'Sócio' : 'Vendedor')
+      });
+    }
+
+    const { data: ownedCompanies } = await supabase
+      .from('companies')
+      .select('id')
+      .eq('owner_id', ctx.user.id);
+
+    for (const oc of ownedCompanies || []) {
+      const { data: socioRole } = await supabase
+        .from('company_roles')
+        .select('id, name')
+        .eq('company_id', oc.id)
+        .eq('slug', 'socio')
+        .maybeSingle();
+
+      await supabase.from('company_members').upsert(
+        {
+          user_id: ctx.user.id,
+          company_id: oc.id,
+          role_id: socioRole?.id || null,
+          role_name: socioRole?.name || 'Sócio'
+        },
+        { onConflict: 'user_id,company_id', ignoreDuplicates: true }
+      );
+    }
+
+    const { data: memberships } = await supabase
+      .from('company_members')
+      .select('company_id, role_id, role_name')
+      .eq('user_id', ctx.user.id);
+
+    const companyIds = Array.from(new Set((memberships || []).map((m) => m.company_id)));
+    if (companyIds.length === 0) {
+      return res.json({ companies: [] });
+    }
+
+    const { data: companiesList } = await supabase
+      .from('companies')
+      .select('id, name, invite_code, owner_id')
+      .in('id', companyIds)
+      .order('name', { ascending: true });
+
+    const enriched = (companiesList || []).map((c) => {
+      const m = (memberships || []).find((item) => item.company_id === c.id);
+      return {
+        ...c,
+        role_id: m?.role_id || null,
+        role_name: m?.role_name || (c.owner_id === ctx.user.id ? 'Sócio' : 'Vendedor'),
+        is_owner: c.owner_id === ctx.user.id
+      };
+    });
+
+    res.json({ companies: enriched });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+app.post('/company/switch', async (req, res) => {
+  const companyId = String(req.body?.companyId || '').trim();
+  if (!companyId) {
+    return res.status(400).json({ error: 'Informe a empresa desejada.' });
+  }
+
+  try {
+    const ctx = await getAuthContext(req, { requireCompany: false });
+
+    const [{ data: membership }, { data: targetCompany }] = await Promise.all([
+      supabase
+        .from('company_members')
+        .select('*')
+        .eq('user_id', ctx.user.id)
+        .eq('company_id', companyId)
+        .maybeSingle(),
+      supabase
+        .from('companies')
+        .select('id, owner_id')
+        .eq('id', companyId)
+        .maybeSingle()
+    ]);
+
+    if (!targetCompany || (!membership && targetCompany.owner_id !== ctx.user.id)) {
+      return res.status(403).json({ error: 'Você não tem acesso a esta empresa.' });
+    }
+
+    let roleId = membership?.role_id || null;
+    let roleName =
+      membership?.role_name || (targetCompany.owner_id === ctx.user.id ? 'Sócio' : 'Vendedor');
+
+    if (!roleId) {
+      const targetSlug = targetCompany.owner_id === ctx.user.id ? 'socio' : 'vendedor';
+      const { data: defaultRole } = await supabase
+        .from('company_roles')
+        .select('id, name')
+        .eq('company_id', companyId)
+        .eq('slug', targetSlug)
+        .maybeSingle();
+
+      if (defaultRole) {
+        roleId = defaultRole.id;
+        roleName = defaultRole.name;
+      }
+    }
+
+    await syncMembershipRecord({
+      userId: ctx.user.id,
+      companyId,
+      roleId,
+      roleName
+    });
+
+    await upsertProfileSafe({
+      id: ctx.user.id,
+      full_name:
+        ctx.profile?.full_name ||
+        ctx.user.user_metadata?.full_name ||
+        String(ctx.user.email || '').split('@')[0],
+      email: ctx.user.email || '',
+      company_id: companyId,
+      role_id: roleId,
+      role_name: roleName
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
 app.post('/company/create', async (req, res) => {
   try {
     const ctx = await getAuthContext(req, { requireCompany: false });
@@ -417,12 +602,12 @@ app.post('/company/create', async (req, res) => {
       return res.status(400).json({ error: 'Informe o nome da empresa.' });
     }
 
-    if (ctx.company) {
-      return res.json({
-        success: true,
-        company: ctx.company,
-        role: ctx.role,
-        permissions: ctx.permissions
+    if (ctx.company?.id) {
+      await syncMembershipRecord({
+        userId: ctx.user.id,
+        companyId: ctx.company.id,
+        roleId: ctx.role?.id || ctx.profile?.role_id || null,
+        roleName: ctx.role?.name || ctx.profile?.role_name || (ctx.isOwner ? 'Sócio' : 'Vendedor')
       });
     }
 
@@ -510,6 +695,13 @@ app.post('/company/create', async (req, res) => {
       company_id: newCompany.id
     });
 
+    await syncMembershipRecord({
+      userId: ctx.user.id,
+      companyId: newCompany.id,
+      roleId: socioRole.id,
+      roleName: socioRole.name
+    });
+
     await upsertProfileSafe({
       id: ctx.user.id,
       full_name:
@@ -552,8 +744,13 @@ app.post('/company/join', async (req, res) => {
       return res.status(400).json({ error: 'Digite o código de convite da empresa.' });
     }
 
-    if (ctx.company) {
-      return res.status(400).json({ error: 'Sua conta já está vinculada a uma empresa.' });
+    if (ctx.company?.id) {
+      await syncMembershipRecord({
+        userId: ctx.user.id,
+        companyId: ctx.company.id,
+        roleId: ctx.role?.id || ctx.profile?.role_id || null,
+        roleName: ctx.role?.name || ctx.profile?.role_name || (ctx.isOwner ? 'Sócio' : 'Vendedor')
+      });
     }
 
     const { data: company } = await supabase
@@ -564,6 +761,52 @@ app.post('/company/join', async (req, res) => {
 
     if (!company) {
       return res.status(404).json({ error: 'Código de convite inválido ou não encontrado.' });
+    }
+
+    const { data: existingMembership } = await supabase
+      .from('company_members')
+      .select('*')
+      .eq('user_id', ctx.user.id)
+      .eq('company_id', company.id)
+      .maybeSingle();
+
+    if (existingMembership || company.owner_id === ctx.user.id) {
+      let currentRole = null;
+      if (existingMembership?.role_id) {
+        const { data: rData } = await supabase
+          .from('company_roles')
+          .select('*')
+          .eq('id', existingMembership.role_id)
+          .maybeSingle();
+        currentRole = rData;
+      }
+
+      const isOwner = company.owner_id === ctx.user.id || currentRole?.slug === 'socio';
+      const roleName =
+        currentRole?.name ||
+        existingMembership?.role_name ||
+        (isOwner ? 'Sócio' : 'Vendedor');
+
+      await upsertProfileSafe({
+        id: ctx.user.id,
+        full_name:
+          ctx.profile?.full_name ||
+          ctx.user.user_metadata?.full_name ||
+          String(ctx.user.email || '').split('@')[0],
+        email: ctx.user.email || '',
+        company_id: company.id,
+        role_id: currentRole?.id || existingMembership?.role_id || null,
+        role_name: roleName
+      });
+
+      return res.json({
+        success: true,
+        company,
+        role: currentRole || { name: roleName, slug: isOwner ? 'socio' : 'vendedor' },
+        permissions: isOwner
+          ? FULL_PERMISSIONS
+          : { ...DEFAULT_SELLER_PERMISSIONS, ...(currentRole?.permissions || {}) }
+      });
     }
 
     let { data: sellerRole } = await supabase
@@ -588,6 +831,13 @@ app.post('/company/join', async (req, res) => {
         .single();
       sellerRole = createdSeller;
     }
+
+    await syncMembershipRecord({
+      userId: ctx.user.id,
+      companyId: company.id,
+      roleId: sellerRole.id,
+      roleName: sellerRole.name
+    });
 
     await upsertProfileSafe({
       id: ctx.user.id,
@@ -638,12 +888,16 @@ app.get('/company/team', async (req, res) => {
   try {
     const ctx = await getAuthContext(req);
 
-    const [{ data: members }, { data: roles }] = await Promise.all([
+    const [{ data: activeProfiles }, { data: membershipRows }, { data: roles }] = await Promise.all([
       supabase
         .from('profiles')
         .select('*')
         .eq('company_id', ctx.company.id)
         .order('created_at', { ascending: true }),
+      supabase
+        .from('company_members')
+        .select('user_id, role_id, role_name')
+        .eq('company_id', ctx.company.id),
       supabase
         .from('company_roles')
         .select('*')
@@ -651,9 +905,34 @@ app.get('/company/team', async (req, res) => {
         .order('created_at', { ascending: true })
     ]);
 
+    const memberMap = new Map();
+    for (const p of activeProfiles || []) {
+      memberMap.set(p.id, p);
+    }
+
+    const missingIds = (membershipRows || [])
+      .map((m) => m.user_id)
+      .filter((id) => id && !memberMap.has(id));
+
+    if (missingIds.length > 0) {
+      const { data: extraProfiles } = await supabase
+        .from('profiles')
+        .select('*')
+        .in('id', missingIds);
+
+      for (const ep of extraProfiles || []) {
+        const m = (membershipRows || []).find((row) => row.user_id === ep.id);
+        memberMap.set(ep.id, {
+          ...ep,
+          role_id: m?.role_id || ep.role_id,
+          role_name: m?.role_name || ep.role_name
+        });
+      }
+    }
+
     res.json({
       company: ctx.company,
-      members: members || [],
+      members: Array.from(memberMap.values()),
       roles: roles || []
     });
   } catch (err) {
@@ -744,11 +1023,18 @@ app.put('/company/roles/:roleId', async (req, res) => {
 
     if (error) throw new Error(error.message);
 
-    await supabase
-      .from('profiles')
-      .update({ role_name: nextName })
-      .eq('company_id', ctx.company.id)
-      .eq('role_id', roleId);
+    await Promise.all([
+      supabase
+        .from('profiles')
+        .update({ role_name: nextName })
+        .eq('company_id', ctx.company.id)
+        .eq('role_id', roleId),
+      supabase
+        .from('company_members')
+        .update({ role_name: nextName })
+        .eq('company_id', ctx.company.id)
+        .eq('role_id', roleId)
+    ]);
 
     res.json({ success: true, role: updated });
   } catch (err) {
@@ -786,11 +1072,18 @@ app.delete('/company/roles/:roleId', async (req, res) => {
       .maybeSingle();
 
     if (sellerRole) {
-      await supabase
-        .from('profiles')
-        .update({ role_id: sellerRole.id, role_name: sellerRole.name })
-        .eq('company_id', ctx.company.id)
-        .eq('role_id', roleId);
+      await Promise.all([
+        supabase
+          .from('profiles')
+          .update({ role_id: sellerRole.id, role_name: sellerRole.name })
+          .eq('company_id', ctx.company.id)
+          .eq('role_id', roleId),
+        supabase
+          .from('company_members')
+          .update({ role_id: sellerRole.id, role_name: sellerRole.name })
+          .eq('company_id', ctx.company.id)
+          .eq('role_id', roleId)
+      ]);
     }
 
     await supabase
@@ -819,11 +1112,16 @@ app.put('/company/members/:memberId/role', async (req, res) => {
       return res.status(400).json({ error: 'O sócio fundador não pode ter seu cargo rebaixado.' });
     }
 
-    const [{ data: member }, { data: role }] = await Promise.all([
+    const [{ data: member }, { data: membership }, { data: role }] = await Promise.all([
       supabase
         .from('profiles')
         .select('*')
         .eq('id', memberId)
+        .maybeSingle(),
+      supabase
+        .from('company_members')
+        .select('*')
+        .eq('user_id', memberId)
         .eq('company_id', ctx.company.id)
         .maybeSingle(),
       supabase
@@ -834,19 +1132,31 @@ app.put('/company/members/:memberId/role', async (req, res) => {
         .maybeSingle()
     ]);
 
-    if (!member) return res.status(404).json({ error: 'Membro não encontrado na empresa.' });
+    if (!member || (member.company_id !== ctx.company.id && !membership)) {
+      return res.status(404).json({ error: 'Membro não encontrado na empresa.' });
+    }
     if (!role) return res.status(404).json({ error: 'Cargo não encontrado.' });
 
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        role_id: role.id,
-        role_name: role.name
-      })
-      .eq('id', memberId)
-      .eq('company_id', ctx.company.id);
+    await syncMembershipRecord({
+      userId: memberId,
+      companyId: ctx.company.id,
+      roleId: role.id,
+      roleName: role.name
+    });
 
-    if (error) throw new Error(error.message);
+    if (member.company_id === ctx.company.id) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          role_id: role.id,
+          role_name: role.name
+        })
+        .eq('id', memberId)
+        .eq('company_id', ctx.company.id);
+
+      if (error) throw new Error(error.message);
+    }
+
     res.json({ success: true });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
@@ -868,14 +1178,17 @@ app.delete('/company/members/:memberId', async (req, res) => {
       return res.status(400).json({ error: 'Você não pode remover a si mesmo.' });
     }
 
-    const { data: member } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('id', memberId)
-      .eq('company_id', ctx.company.id)
-      .maybeSingle();
+    const [{ data: member }, { data: membership }] = await Promise.all([
+      supabase.from('profiles').select('id, company_id').eq('id', memberId).maybeSingle(),
+      supabase
+        .from('company_members')
+        .select('id')
+        .eq('user_id', memberId)
+        .eq('company_id', ctx.company.id)
+        .maybeSingle()
+    ]);
 
-    if (!member) {
+    if (!member || (member.company_id !== ctx.company.id && !membership)) {
       return res.status(404).json({ error: 'Membro não encontrado.' });
     }
 
@@ -885,17 +1198,32 @@ app.delete('/company/members/:memberId', async (req, res) => {
       .eq('company_id', ctx.company.id)
       .eq('assigned_to', memberId);
 
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        company_id: null,
-        role_id: null,
-        role_name: null
-      })
-      .eq('id', memberId)
+    await supabase
+      .from('company_members')
+      .delete()
+      .eq('user_id', memberId)
       .eq('company_id', ctx.company.id);
 
-    if (error) throw new Error(error.message);
+    if (member.company_id === ctx.company.id) {
+      const { data: fallbackMembership } = await supabase
+        .from('company_members')
+        .select('company_id, role_id, role_name')
+        .eq('user_id', memberId)
+        .limit(1)
+        .maybeSingle();
+
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          company_id: fallbackMembership?.company_id || null,
+          role_id: fallbackMembership?.role_id || null,
+          role_name: fallbackMembership?.role_name || null
+        })
+        .eq('id', memberId);
+
+      if (error) throw new Error(error.message);
+    }
+
     res.json({ success: true });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
@@ -1780,7 +2108,6 @@ app.post('/leads/create', async (req, res) => {
     const ctx = await getAuthContext(req);
     const instanceName = ctx.company.instance_name;
 
-    // 1. Verifica na Evolution API se o número existe no WhatsApp e pega o JID oficial (com ou sem 9º dígito)
     let resolvedPhone = digits;
     let whatsappExists = true;
 
@@ -1809,7 +2136,6 @@ app.post('/leads/create', async (req, res) => {
 
     const displayName = rawName || resolvedPhone;
 
-    // 2. Verifica se o lead já existe na empresa para não duplicar
     let { data: lead } = await supabase
       .from('leads')
       .select('*')
@@ -1857,7 +2183,6 @@ app.post('/leads/create', async (req, res) => {
       lead = createdLead;
     }
 
-    // 3. Se informou mensagem inicial, dispara no WhatsApp para abrir o chat no celular imediatamente
     if (initialMessage) {
       const finalMsg = interpolateVariables(initialMessage, lead);
       await sendWhatsAppMessage(instanceName, resolvedPhone, 'text', finalMsg);
@@ -1882,6 +2207,137 @@ app.post('/leads/create', async (req, res) => {
   }
 });
 
+app.post('/leads/import', async (req, res) => {
+  const contacts = Array.isArray(req.body?.contacts) ? req.body.contacts : [];
+  const tagId = req.body?.tagId ? String(req.body.tagId).trim() : '';
+  const verifyWhatsapp = Boolean(req.body?.verifyWhatsapp);
+
+  if (contacts.length === 0) {
+    return res.status(400).json({ error: 'Envie ao menos um contato válido na lista.' });
+  }
+
+  if (contacts.length > 1000) {
+    return res
+      .status(400)
+      .json({ error: 'Limite de 1.000 contatos por importação para manter estabilidade.' });
+  }
+
+  try {
+    const ctx = await getAuthContext(req);
+    const instanceName = ctx.company.instance_name;
+
+    const { data: defaultSector } = await supabase
+      .from('sectors')
+      .select('id')
+      .eq('company_id', ctx.company.id)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    let imported = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    for (const item of contacts) {
+      const rawName = String(item?.name || '').trim();
+      const rawPhone = String(item?.phone || '').trim();
+
+      let digits = rawPhone.replace(/\D/g, '');
+      if (digits.length === 10 || digits.length === 11) {
+        digits = `55${digits}`;
+      }
+
+      if (!digits || digits.length < 12) {
+        skipped++;
+        continue;
+      }
+
+      let resolvedPhone = digits;
+
+      if (verifyWhatsapp) {
+        try {
+          const { data: checkData } = await evoApi.post(`/chat/whatsappNumbers/${instanceName}`, {
+            numbers: [digits]
+          });
+          const found = Array.isArray(checkData) ? checkData[0] : null;
+          if (found && found.exists === false) {
+            skipped++;
+            continue;
+          }
+          if (found?.jid) {
+            resolvedPhone = String(found.jid).split('@')[0].replace(/\D/g, '') || digits;
+          }
+        } catch {
+          // segue com o número formatado caso a verificação falhe
+        }
+      }
+
+      const displayName = rawName || resolvedPhone;
+
+      let { data: existingLead } = await supabase
+        .from('leads')
+        .select('*')
+        .eq('company_id', ctx.company.id)
+        .eq('phone', resolvedPhone)
+        .maybeSingle();
+
+      if (existingLead) {
+        const updatePayload = {};
+        if (rawName && existingLead.name !== rawName) {
+          updatePayload.name = rawName;
+        }
+        if (Object.keys(updatePayload).length > 0) {
+          const { data: updatedLead } = await supabase
+            .from('leads')
+            .update(updatePayload)
+            .eq('id', existingLead.id)
+            .select()
+            .single();
+          if (updatedLead) existingLead = updatedLead;
+        }
+        updated++;
+      } else {
+        const { data: createdLead, error: insertErr } = await supabase
+          .from('leads')
+          .insert({
+            company_id: ctx.company.id,
+            phone: resolvedPhone,
+            name: displayName,
+            sector_id: defaultSector?.id || null,
+            assigned_to: ctx.user.id,
+            bot_paused: false,
+            custom_fields: rawName ? { nome: rawName } : {},
+            flow_state: null
+          })
+          .select()
+          .single();
+
+        if (insertErr || !createdLead) {
+          skipped++;
+          continue;
+        }
+        existingLead = createdLead;
+        imported++;
+      }
+
+      if (tagId && existingLead?.id) {
+        await supabase.from('lead_tags').upsert({
+          lead_id: existingLead.id,
+          tag_id: tagId
+        });
+      }
+    }
+
+    res.json({
+      success: true,
+      imported,
+      updated,
+      skipped
+    });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
 
 app.post('/send-manual', async (req, res) => {
   const {
@@ -2819,8 +3275,9 @@ async function handleEvolutionWebhook(req, res) {
 app.post('/webhook', handleEvolutionWebhook);
 app.post('/webhook/:instanceName', handleEvolutionWebhook);
 
-app.listen(4000, async () => {
-  console.log('Motor de Automação Multiempresas rodando na porta 4000');
+const PORT = process.env.PORT || 4000;
+app.listen(PORT, async () => {
+  console.log(`RelayFlow — Motor de Automação Multiempresas rodando na porta ${PORT}`);
   await ensureMediaBucket();
 
   const { data: allCompanies } = await supabase.from('companies').select('*');
