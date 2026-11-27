@@ -1758,6 +1758,131 @@ async function sendWhatsAppMessage(instanceName, phone, type, content, mediaUrl,
   }
 }
 
+app.post('/leads/create', async (req, res) => {
+  const rawName = String(req.body?.name || '').trim();
+  const rawPhone = String(req.body?.phone || '').trim();
+  const initialMessage = String(req.body?.initialMessage || '').trim();
+
+  if (!rawPhone) {
+    return res.status(400).json({ error: 'Informe o número de telefone com DDD.' });
+  }
+
+  let digits = rawPhone.replace(/\D/g, '');
+  if (digits.length === 10 || digits.length === 11) {
+    digits = `55${digits}`;
+  }
+
+  if (digits.length < 12) {
+    return res.status(400).json({ error: 'Número inválido. Informe DDD + número completo.' });
+  }
+
+  try {
+    const ctx = await getAuthContext(req);
+    const instanceName = ctx.company.instance_name;
+
+    // 1. Verifica na Evolution API se o número existe no WhatsApp e pega o JID oficial (com ou sem 9º dígito)
+    let resolvedPhone = digits;
+    let whatsappExists = true;
+
+    try {
+      const { data: checkData } = await evoApi.post(`/chat/whatsappNumbers/${instanceName}`, {
+        numbers: [digits]
+      });
+      const list = Array.isArray(checkData) ? checkData : [];
+      const found = list[0];
+
+      if (found) {
+        whatsappExists = Boolean(found.exists);
+        if (found.jid) {
+          resolvedPhone = String(found.jid).split('@')[0].replace(/\D/g, '') || digits;
+        }
+      }
+    } catch {
+      // Se a instância estiver offline ou não responder à checagem, segue com o número formatado
+    }
+
+    if (!whatsappExists) {
+      return res.status(400).json({
+        error: 'Este número não possui conta ativa no WhatsApp.'
+      });
+    }
+
+    const displayName = rawName || resolvedPhone;
+
+    // 2. Verifica se o lead já existe na empresa para não duplicar
+    let { data: lead } = await supabase
+      .from('leads')
+      .select('*')
+      .eq('company_id', ctx.company.id)
+      .eq('phone', resolvedPhone)
+      .maybeSingle();
+
+    if (lead) {
+      if (rawName && lead.name !== rawName) {
+        const { data: updatedLead } = await supabase
+          .from('leads')
+          .update({ name: rawName })
+          .eq('id', lead.id)
+          .select()
+          .single();
+        if (updatedLead) lead = updatedLead;
+      }
+    } else {
+      const { data: defaultSector } = await supabase
+        .from('sectors')
+        .select('id')
+        .eq('company_id', ctx.company.id)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      const { data: createdLead, error: createErr } = await supabase
+        .from('leads')
+        .insert({
+          company_id: ctx.company.id,
+          phone: resolvedPhone,
+          name: displayName,
+          sector_id: defaultSector?.id || null,
+          assigned_to: ctx.user.id,
+          bot_paused: Boolean(initialMessage),
+          custom_fields: rawName ? { nome: rawName } : {},
+          flow_state: null
+        })
+        .select()
+        .single();
+
+      if (createErr || !createdLead) {
+        throw new Error(createErr?.message || 'Erro ao cadastrar contato.');
+      }
+      lead = createdLead;
+    }
+
+    // 3. Se informou mensagem inicial, dispara no WhatsApp para abrir o chat no celular imediatamente
+    if (initialMessage) {
+      const finalMsg = interpolateVariables(initialMessage, lead);
+      await sendWhatsAppMessage(instanceName, resolvedPhone, 'text', finalMsg);
+      await saveMessageSafe({
+        company_id: ctx.company.id,
+        lead_id: lead.id,
+        sender_type: 'user',
+        sender_id: ctx.user.id,
+        content: finalMsg,
+        media_type: 'text'
+      });
+
+      await supabase
+        .from('leads')
+        .update({ bot_paused: true, flow_state: null })
+        .eq('id', lead.id);
+    }
+
+    res.json({ success: true, lead });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+
 app.post('/send-manual', async (req, res) => {
   const {
     leadId,

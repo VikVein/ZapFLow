@@ -32,6 +32,7 @@ import QuestionsManager from '@/components/QuestionsManager';
 import MetricsPanel from '@/components/MetricsPanel';
 import AdminPanels from '@/components/AdminPanels';
 import ThemeToggle from '../components/ThemeToggle';
+import NewLeadModal from '../components/NewLeadModal';
 
 const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
@@ -130,6 +131,19 @@ export default function ZapFlowApp() {
   useEffect(() => {
     selectedLeadIdRef.current = selectedLeadId;
   }, [selectedLeadId]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && activeTab === 'chat' && selectedLeadIdRef.current) {
+        const hasOpenModal = document.querySelector('.fixed.inset-0');
+        if (!hasOpenModal) {
+          setSelectedLeadId('');
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeTab]);
 
   const accessToken = session?.access_token || '';
 
@@ -395,10 +409,6 @@ export default function ZapFlowApp() {
     setLeadTags(
       (leadTagsRes.data || []).filter((lt: any) => companyLeadIds.has(lt.lead_id))
     );
-
-    if (!selectedLeadIdRef.current && companyLeads.length > 0) {
-      setSelectedLeadId(companyLeads[0].id);
-    }
   }, [company?.id]);
 
   const loadMessagesForLead = useCallback(
@@ -453,7 +463,7 @@ export default function ZapFlowApp() {
   }, [company?.id, loadCoreData, checkWhatsappStatus]);
 
   useEffect(() => {
-    if (selectedLeadId && company?.id) {
+    if (company?.id) {
       loadMessagesForLead(selectedLeadId);
     }
   }, [selectedLeadId, company?.id, loadMessagesForLead]);
@@ -887,8 +897,8 @@ export default function ZapFlowApp() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F1F5F9] flex text-slate-900">
-      <aside className="w-64 bg-[#0B1120] text-slate-300 flex flex-col justify-between shrink-0 select-none">
+    <div className="h-screen overflow-hidden bg-[#F1F5F9] flex text-slate-900">
+      <aside className="w-64 bg-[#0B1120] text-slate-300 flex flex-col justify-between shrink-0 select-none overflow-y-auto">
         <div className="p-4 space-y-5">
           <div className="flex items-center gap-3 px-1">
             <div className="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 font-black text-base flex items-center justify-center shrink-0">
@@ -936,6 +946,19 @@ export default function ZapFlowApp() {
             </div>
           )}
 
+          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-200">Adicionar Contato</span>
+            <NewLeadModal
+              onLeadCreated={async (newLead) => {
+                await loadCoreData();
+                if (newLead?.id) {
+                  setSelectedLeadId(newLead.id);
+                  setActiveTab('chat');
+                }
+              }}
+            />
+          </div>
+
           <nav className="space-y-1">
             {navItems
               .filter((item) => item.visible)
@@ -974,11 +997,10 @@ export default function ZapFlowApp() {
         </div>
 
         <div className="p-4 border-t border-slate-800/80 space-y-3">
+          <ThemeToggle />
+
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-              <div className="px-3 pb-2">
-  <ThemeToggle />
-</div>
               Visão Atual (Hierarquia)
             </div>
             {canViewAllChats ? (
@@ -1028,7 +1050,11 @@ export default function ZapFlowApp() {
         </div>
       </aside>
 
-      <main className="flex-1 p-6 min-w-0 overflow-y-auto">
+      <main
+        className={`flex-1 min-w-0 ${
+          activeTab === 'chat' ? 'p-3 overflow-hidden' : 'p-6 overflow-y-auto'
+        }`}
+      >
         {activeTab === 'chat' && (
           <ChatPanelComponent
             leads={visibleLeads}

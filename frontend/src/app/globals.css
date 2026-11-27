@@ -351,3 +351,56 @@ html.dark [class*=" bg-emerald-50/"],
 html.dark [class^="bg-emerald-50/"] {
   background-color: rgba(16, 185, 129, 0.08) !important;
 }
+
+/* ================= MOLDURA EXTERNA E ACABAMENTO DO CHAT ================= */
+html.dark .bg-\[\#F1F5F9\],
+html.dark .bg-\[\#f1f5f9\] {
+  background-color: #060b14 !important;
+}
+
+/* Integra as bordas do painel principal ao fundo escuro */
+html.dark main > div {
+  border-color: #1e293b !important;
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Ajusta a altura do painel de chat para acompanhar o espaçamento fino */
+main.p-3 > div {
+  height: calc(100vh - 1.5rem) !important;
+}
+
+/* Corrige o botão claro de fluxo rápido ao lado do clipe de anexo */
+html.dark button[class*="bg-indigo-"],
+html.dark button[class*="bg-violet-"],
+html.dark button[class*="bg-purple-"] {
+  background-color: rgba(99, 102, 241, 0.18) !important;
+  color: #a5b4fc !important;
+  border-color: rgba(99, 102, 241, 0.3) !important;
+}
+
+/* ================= TELA VAZIA DO CHAT AO APERTAR ESC (MODO ESCURO) ================= */
+html.dark main > div > div:last-child {
+  background-color: #0b141a !important;
+  color: #94a3b8 !important;
+}
+
+html.dark main [style*="radial-gradient"] {
+  background-color: #0b141a !important;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px) !important;
+}
+
+html.dark .bg-\[\#f8fafc\],
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-\[\#f0f2f5\],
+html.dark .bg-\[\#F0F2F5\],
+html.dark .bg-\[\#efeae2\],
+html.dark .bg-\[\#EFEAE2\],
+html.dark .bg-\[\#fafafa\],
+html.dark .bg-\[\#FAFAFA\],
+html.dark [class^="bg-slate-50/"],
+html.dark [class^="bg-gray-50/"],
+html.dark [class*="bg-gradient-"],
+html.dark [class*="bg-linear-"] {
+  background-color: #0b141a !important;
+  background-image: none !important;
+}
